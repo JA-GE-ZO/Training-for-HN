@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>みつけてタップ</title>
+<meta name="claude:search" content="視覚探索訓練のための抹消課題アプリ。図形または文字の中から対象を探してタップして消す。難易度と出現パターンを選べ、位置ごとの反応時間を記録する。星さがしゲームに似ている。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f6f8;--ink:#12232e;--sub:#4d6573;--ac:#0b6e8a;--on:#fff;--tg:#c4380a;--dm:#5b7280;--card:#fff;--line:#c9d6de;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a21;--ink:#e8f0f4;--sub:#9db3c0;--ac:#4cc3e0;--on:#06141a;--tg:#ff8a5c;--dm:#8aa3b0;--card:#18262f;--line:#2e434f}}
+:root[data-theme="dark"]{--bg:#0f1a21;--ink:#e8f0f4;--sub:#9db3c0;--ac:#4cc3e0;--on:#06141a;--tg:#ff8a5c;--dm:#8aa3b0;--card:#18262f;--line:#2e434f}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",sans-serif;font-size:18px;line-height:1.5}
+#app{height:100%;display:flex;flex-direction:column}
+.scr{display:none;flex:1;overflow:auto;padding:16px;max-width:640px;width:100%;margin:0 auto}
+.scr.on{display:block}
+h1{font-size:28px;margin:8px 0 16px}h2{font-size:20px;margin:20px 0 8px}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opt{flex:1;min-width:30%;padding:14px 8px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;text-align:center}
+.opt.sel{border-color:var(--ac);background:var(--ac);color:var(--on);font-weight:700}
+.opt small{display:block;font-size:13px;opacity:.85}
+.go{width:100%;margin-top:24px;padding:20px;border:0;border-radius:12px;background:var(--ac);color:var(--on);font:inherit;font-size:24px;font-weight:700}
+.sm{padding:10px 14px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;margin:4px 4px 4px 0}
+#play{padding:0;display:none;position:relative;flex:1;max-width:none;overflow:hidden;touch-action:manipulation}
+#play.on{display:block}
+#bar{position:absolute;left:0;top:0;bottom:0;width:10px;background:var(--tg);z-index:2;display:none}
+#top{position:absolute;right:8px;top:8px;z-index:3;font-size:15px;background:var(--card);padding:4px 10px;border-radius:8px;border:1px solid var(--line)}
+.it{position:absolute;display:flex;align-items:center;justify-content:center;line-height:1;user-select:none;color:var(--dm);-webkit-tap-highlight-color:transparent}
+.it.t{color:var(--tg)}
+.bad{outline:3px solid var(--tg);border-radius:50%}
+table{border-collapse:collapse;width:100%;font-size:16px}td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
+.band{display:flex;align-items:center;gap:8px;margin:4px 0}.band i{display:block;height:18px;background:var(--ac);border-radius:4px}
+textarea{width:100%;height:120px;font-size:13px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.hint{color:var(--sub);font-size:15px}
+#o-lv{flex-direction:column}#o-lv .opt{flex:none;width:100%;min-width:0}
+#res.lock{pointer-events:none}#res.lock .go,#res.lock .sm{opacity:.45}
+#rot{display:none;position:fixed;inset:0;z-index:99;background:var(--bg);color:var(--ink);align-items:center;justify-content:center;text-align:center;font-size:24px;padding:24px}
+@media(orientation:portrait){#rot{display:flex}}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="rot">端末を横向きにしてください</div>
+<div class="scr on" id="home">
+ <h1>みつけてタップ</h1>
+ <h2>むずかしさ</h2>
+ <div class="opts" id="o-lv"></div>
+ <h2>左はしの赤い線</h2>
+ <div class="opts" id="o-bar"></div>
+ <button class="go" id="start">はじめる</button>
+ <h2>これまでの記録</h2>
+ <div id="hist" class="hint">まだ記録がありません</div>
+ <p class="hint">訓練を補助するツールです。進め方は担当のリハビリ職種に相談してください。</p>
+</div>
+<div class="scr" id="play"><div id="bar"></div><div id="top"></div></div>
+<div class="scr" id="res"></div>
+</div>
+<script>
+const LV={1:{n:'やさしい',d:'図形・全部表示',tg:8,pt:'all',dm:18,sz:48,kind:'shape'},2:{n:'ふつう',d:'図形・順に出る',tg:10,pt:'seq',dm:40,sz:48,kind:'shape'},3:{n:'少しむずかしい',d:'文字・ランダム',tg:10,pt:'rnd',dm:55,sz:40,kind:'char'},4:{n:'まあまあむずかしい',d:'図形・順に出る',tg:10,pt:'seq',dm:40,sz:48,kind:'shape',col:0},5:{n:'むずかしい',d:'文字・ランダム',tg:10,pt:'rnd',dm:55,sz:40,kind:'char',col:0}};
+const PT={all:{n:'全部表示',d:'最初から全部'},seq:{n:'じゅんに出る',d:'対象が1つずつ'},rnd:{n:'ランダム',d:'対象もダミーも'}};
+const SH={shape:{t:'★',d:['●','■','▲','◆','☆']},char:{t:'ね',d:['れ','わ','ぬ','め','ゐ','ま']}};
+const POOL={shape:['★','●','■','▲','◆','☆','▼','✚'],char:['ね','れ','わ','ぬ','め','ゐ','ま','ほ','は','る']};
+let cfg={lv:1,pt:'all',bar:1,col:1},S=null,$=id=>document.getElementById(id);
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('cfg')||'{}'))}catch(e){}
+function chips(id,obj,key,fmt){const el=$(id);el.innerHTML='';for(const k in obj){const b=document.createElement('button');b.className='opt'+(String(cfg[key])===k?' sel':'');b.innerHTML=fmt(k,obj[k]);b.onclick=()=>{cfg[key]=isNaN(k)?k:+k;try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch(e){}draw()};el.appendChild(b)}}
+function draw(){chips('o-lv',LV,'lv',(k,v)=>v.n+'<small>'+v.d+'</small>');chips('o-bar',{1:'あり',0:'なし'},'bar',(k,v)=>v);hist()}
+function load(){try{return JSON.parse(localStorage.getItem('ses')||'[]')}catch(e){return[]}}
+function hist(){const a=load().slice(-5).reverse();if(!a.length)return;$('hist').innerHTML='<table>'+a.map(s=>`<tr><td>${s.date}</td><td>${LV[s.lv].n}/${PT[s.pt].n}</td><td>左${s.L}ms 右${s.R}ms</td></tr>`).join('')+'</table>'}
+function show(id){for(const e of document.querySelectorAll('.scr'))e.classList.remove('on');$(id).classList.add('on')}
+const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+function place(sz){const p=$('play'),W=p.clientWidth,H=p.clientHeight;for(let i=0;i<400;i++){const x=rnd(16,W-sz-8),y=rnd(56,H-sz-8);if(S.pos.every(q=>Math.max(Math.abs(q[0]-x),Math.abs(q[1]-y))>=sz*1.1)){const q=[x,y];S.pos.push(q);return[x,y,W,q]}}return null}
+function mk(isT){const c=LV[cfg.lv],g=S.g,e=document.createElement('div');e.className='it'+(isT&&LV[cfg.lv].col!==0?' t':'');e.textContent=isT?g.t:pick(g.d);const pl=place(c.sz);if(!pl)return null;const [x,y,W,q]=pl;Object.assign(e.style,{left:x+'px',top:y+'px',width:c.sz+'px',height:c.sz+'px',fontSize:c.sz*.82+'px'});$('play').appendChild(e);const o={e,isT,p:q,x:(x+c.sz/2)/W,t0:performance.now(),done:false};e.addEventListener('pointerdown',ev=>{ev.preventDefault();hit(o)});return o}
+function hit(o){if(S.end||o.done)return;if(!o.isT){S.err++;o.e.classList.add('bad');setTimeout(()=>o.e.classList.remove('bad'),300);return}o.done=true;o.rt=Math.round(performance.now()-o.t0);o.e.remove();S.pos=S.pos.filter(q=>q!==o.p);S.found.push(o);top_();if(S.found.length===S.N)finish(true)}
+function top_(){const g=S.g.t;$('top').innerHTML='さがす <b style="font-size:28px;vertical-align:middle;color:'+(LV[cfg.lv].col!==0?'var(--tg)':'inherit')+'">'+g+'</b>　'+'のこり '+(S.N-S.found.length)+'　まちがい '+S.err}
+function start(){const c=LV[cfg.lv],p=$('play');cfg.pt=c.pt;const sc=Math.min(3,Math.max(1,(p.clientWidth*p.clientHeight)/(360*560)));
+ for(const e of [...p.querySelectorAll('.it')])e.remove();show('play');p.classList.add('on');$('bar').style.display=cfg.bar?'block':'none';
+ const area=p.clientWidth*p.clientHeight,sc2=Math.min(3,Math.max(1,area/(360*560)));
+ S={g:cfg.lv===1?SH[c.kind]:(()=>{const P=POOL[c.kind],t=pick(P);return{t,d:P.filter(x=>x!==t)}})(),N:c.tg,err:0,found:[],pos:[],pend:[],timers:[],end:false,start:performance.now(),dmN:Math.round(c.dm*sc2)};
+ const T=[];for(let i=0;i<S.N;i++)T.push(null);
+ if(cfg.pt==='all'){let n=0;for(let i=0;i<S.N;i++)if(mk(true))n++;S.N=n;for(let i=0;i<Math.round(S.dmN*.75);i++)mk(false)}
+ else if(cfg.pt==='seq'){const hid=[];for(let i=0;i<S.N;i++){const o=mk(true);if(o){o.e.style.visibility='hidden';hid.push(o)}}S.N=hid.length;for(let i=0;i<Math.round(S.dmN*.75);i++)mk(false);let k=0;const f=()=>{if(S.end||k>=S.N)return;const o=hid[k++];o.e.style.visibility='';o.t0=performance.now();if(k<S.N)S.timers.push(setTimeout(f,rnd(1200,2800)))};f()}
+ else{let t=0,d=0;const tick=()=>{if(S.end)return;if(t<S.N&&(Math.random()<.35||d>=S.dmN)){if(mk(true))t++}else if(d<S.dmN){const o=mk(false);if(o){d++;setTimeout(()=>{o.e.remove();S.pos=S.pos.filter(q=>q!==o.p);d--},rnd(5000,9000))}}S.timers.push(setTimeout(tick,rnd(350,900)))};tick()}
+ top_()}
+let hold;const topEl=$('top');topEl.onpointerdown=()=>{hold=setTimeout(()=>finish(false),1200)};topEl.onpointerup=topEl.onpointerleave=()=>clearTimeout(hold);
+function finish(ok){if(S.end)return;S.end=true;S.timers.forEach(clearTimeout);$('play').classList.remove('on');
+ const all=[...$('play').querySelectorAll('.it.t')];const miss=S.N-S.found.length;
+ const f=S.found,avg=a=>a.length?Math.round(a.reduce((s,o)=>s+o.rt,0)/a.length):0,Lf=f.filter(o=>o.x<.5),Rf=f.filter(o=>o.x>=.5);
+ const bands=[0,1,2,3,4].map(i=>f.filter(o=>o.x>=i/5&&o.x<(i+1)/5)),mx=Math.max(1,...bands.map(avg));
+ const ses={date:new Date().toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'}),lv:cfg.lv,pt:cfg.pt,L:avg(Lf),R:avg(Rf),err:S.err,miss,rec:f.map(o=>[+o.x.toFixed(3),o.rt])};
+ const a=load();a.push(ses);try{localStorage.setItem('ses',JSON.stringify(a.slice(-60)))}catch(e){}
+ S.ses=ses;
+ $('res').innerHTML=`<h1>${ok?'おつかれさま':'とちゅうで終了'}</h1><table><tr><th></th><th>見つけた</th><th>平均時間</th></tr><tr><td>左半分</td><td>${Lf.length}</td><td>${avg(Lf)} ms</td></tr><tr><td>右半分</td><td>${Rf.length}</td><td>${avg(Rf)} ms</td></tr></table><p>見つけられなかった: ${miss}　まちがいタップ: ${S.err}</p><h2>場所ごとの平均時間(左→右)</h2>${bands.map((b,i)=>`<div class="band"><span style="width:2em">${i+1}</span><i style="width:${avg(b)/mx*70}%"></i><span>${avg(b)||'-'}</span></div>`).join('')}<button class="go" id="again">もう一度</button><button class="sm" id="home2">ホームへ</button><button class="sm" id="csv">記録をCSVで表示</button><textarea id="ta" hidden></textarea>`;
+ show('res');$('res').classList.add('lock');setTimeout(()=>$('res').classList.remove('lock'),500);$('again').onclick=start;$('home2').onclick=()=>{show('home');hist()};
+ $('csv').onclick=()=>{const rows=['日付,むずかしさ,ならび方,位置(0左-1右),時間ms'].concat(load().flatMap(s=>s.rec.map(r=>[s.date,LV[s.lv].n,PT[s.pt].n,r[0],r[1]].join(','))));const t=$('ta');t.hidden=false;t.value=rows.join('\n');t.select();try{navigator.clipboard.writeText(t.value)}catch(e){}}}
+$('start').onclick=start;draw();
+</script>
+</body>
+</html>
